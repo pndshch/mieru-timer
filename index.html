@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>みえるタイマー | Pinda Lab</title>
+<meta name="description" content="のこり時間が円で見える 子ども向けタイマー。お片付け・宿題・歯みがきに。">
+<meta property="og:title" content="みえるタイマー">
+<meta property="og:description" content="のこり時間が ぐるっと 見えるタイマー">
+<meta property="og:url" content="https://pndshch.github.io/mieru-timer/">
+<meta name="twitter:card" content="summary">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+    background: radial-gradient(ellipse at top, #2a1a0a 0%, #0d1117 70%);
+    color: #e6edf3;
+    font-family: 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 32px;
+    user-select: none;
+}
+.topbar {
+    width: 100%; max-width: 480px;
+    display: flex; justify-content: space-between;
+    color: #6d7680; font-size: 12px; margin-bottom: 12px;
+}
+.topbar a { color: #6d7680; text-decoration: none; }
+.brand-title {
+    font-size: 30px; font-weight: 800; text-align: center;
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.brand-sub { color: #8b949e; font-size: 13px; text-align: center; margin-top: 4px; margin-bottom: 16px; }
+
+.timer-wrap {
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 1;
+    position: relative;
+    margin: 8px 0 16px;
+}
+
+svg.timer-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.tick { stroke: #30363d; stroke-width: 1; }
+
+.time-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    pointer-events: none;
+}
+.time-display {
+    font-size: 64px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    line-height: 1;
+}
+.time-label {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #fcd34d;
+    font-weight: 700;
+}
+.time-label.running { color: #34d399; }
+.time-label.done { color: #ef4444; animation: blink 0.6s infinite alternate; }
+@keyframes blink { from { opacity: 0.5; } to { opacity: 1; } }
+
+.presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 12px;
+}
+.preset {
+    padding: 12px 4px;
+    background: #161b22;
+    border: 2px solid #30363d;
+    color: #fff;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.preset:active { transform: scale(0.96); }
+.preset:hover { border-color: #f59e0b; }
+.preset.selected {
+    border-color: #f59e0b;
+    background: rgba(245,158,11,0.15);
+    color: #fcd34d;
+}
+
+.custom-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 12px;
+    align-items: center;
+}
+.custom-row label {
+    font-size: 12px;
+    color: #8b949e;
+}
+.custom-row input {
+    flex: 1;
+    background: #0d1117;
+    border: 2px solid #30363d;
+    color: #fff;
+    border-radius: 8px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+    width: 80px;
+    text-align: center;
+}
+.custom-row input:focus { border-color: #f59e0b; }
+.custom-row .unit { color: #8b949e; font-size: 13px; }
+
+.actions {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 12px;
+}
+.btn {
+    flex: 1;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    color: #fff;
+}
+.btn:active { transform: scale(0.97); }
+.btn-start { background: linear-gradient(135deg, #2ea043, #16a34a); }
+.btn-pause { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.btn-reset { background: #6b7280; }
+
+.sound-toggle {
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #8b949e;
+    font-size: 12px;
+    cursor: pointer;
+}
+.sound-toggle input { accent-color: #f59e0b; }
+
+.footer {
+    margin-top: 18px;
+    color: #6d7680;
+    font-size: 11px;
+    text-align: center;
+}
+.footer a { color: #6d7680; text-decoration: none; }
+
+.timer-wrap.done svg circle.fill {
+    fill: rgba(239,68,68,0.3);
+    animation: alarm 0.5s infinite alternate;
+}
+@keyframes alarm { from { fill: rgba(239,68,68,0.2); } to { fill: rgba(239,68,68,0.5); } }
+</style>
+</head>
+<body>
+<div class="topbar">
+    <a href="https://pndshch.github.io/">← Pinda Lab</a>
+    <span>みえるタイマー</span>
+</div>
+
+<div class="brand-title">みえるタイマー</div>
+<div class="brand-sub">のこり時間が ぐるっと 見える</div>
+
+<div class="timer-wrap" id="timer-wrap">
+    <svg class="timer-svg" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="92" fill="none" stroke="#21262d" stroke-width="14"/>
+        <path id="arc" class="fill" d="" fill="rgba(245,158,11,0.25)"/>
+        <circle cx="100" cy="100" r="92" fill="none" stroke="#f59e0b" stroke-width="6" stroke-dasharray="0 9999" stroke-linecap="round" id="ring"/>
+        <g id="ticks"></g>
+    </svg>
+    <div class="time-text">
+        <div class="time-display" id="display">5:00</div>
+        <div class="time-label" id="label">タップして スタート</div>
+    </div>
+</div>
+
+<div class="presets">
+    <button class="preset" data-sec="60">1ぷん</button>
+    <button class="preset selected" data-sec="180">3ぷん</button>
+    <button class="preset" data-sec="300">5ふん</button>
+    <button class="preset" data-sec="600">10ぷん</button>
+    <button class="preset" data-sec="900">15ふん</button>
+    <button class="preset" data-sec="1500">25ふん</button>
+    <button class="preset" data-sec="1800">30ぷん</button>
+    <button class="preset" data-sec="3600">1じかん</button>
+</div>
+
+<div class="custom-row">
+    <label>カスタム:</label>
+    <input id="m" type="number" min="0" max="180" placeholder="ふん">
+    <span class="unit">ぷん</span>
+    <input id="s" type="number" min="0" max="59" placeholder="びょう">
+    <span class="unit">びょう</span>
+</div>
+
+<div class="actions">
+    <button class="btn btn-start" id="start">▶ スタート</button>
+    <button class="btn btn-reset" id="reset">リセット</button>
+</div>
+
+<label class="sound-toggle"><input type="checkbox" id="sound" checked> 🔔 アラーム音</label>
+
+<div class="footer">
+    <p><a href="https://pndshch.github.io/">© Pinda Lab</a> · <a href="https://www.buymeacoffee.com/pndshch" target="_blank">☕</a></p>
+</div>
+
+<script>
+'use strict';
+let totalSec = 180;
+let remainSec = 180;
+let running = false;
+let endAt = null;
+let raf = null;
+
+const display = document.getElementById('display');
+const label = document.getElementById('label');
+const ring = document.getElementById('ring');
+const arc = document.getElementById('arc');
+const startBtn = document.getElementById('start');
+const wrap = document.getElementById('timer-wrap');
+
+function fmt(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+}
+
+function describePath(progress) {
+    // arc fills clockwise from top, progress 0..1
+    if (progress <= 0) return '';
+    if (progress >= 1) return 'M 100 8 A 92 92 0 1 1 99.99 8 Z';
+    const angle = progress * Math.PI * 2;
+    const x = 100 + 92 * Math.sin(angle);
+    const y = 100 - 92 * Math.cos(angle);
+    const large = progress > 0.5 ? 1 : 0;
+    return `M 100 100 L 100 8 A 92 92 0 ${large} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`;
+}
+
+function drawTicks() {
+    const g = document.getElementById('ticks');
+    g.innerHTML = '';
+    const minor = totalSec <= 60 ? 12 : totalSec <= 600 ? 12 : 12;
+    for (let i = 0; i < minor; i++) {
+        const a = (i / minor) * Math.PI * 2 - Math.PI / 2;
+        const x1 = 100 + 86 * Math.cos(a);
+        const y1 = 100 + 86 * Math.sin(a);
+        const x2 = 100 + 76 * Math.cos(a);
+        const y2 = 100 + 76 * Math.sin(a);
+        const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
+        ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+        ln.setAttribute('class', 'tick');
+        g.appendChild(ln);
+    }
+}
+
+function update() {
+    if (running) {
+        remainSec = (endAt - Date.now()) / 1000;
+        if (remainSec <= 0) {
+            remainSec = 0;
+            running = false;
+            startBtn.textContent = '▶ スタート';
+            startBtn.classList.remove('btn-pause');
+            startBtn.classList.add('btn-start');
+            label.textContent = '⏰ じかんに なりました!';
+            label.className = 'time-label done';
+            wrap.classList.add('done');
+            playAlarm();
+        }
+    }
+    display.textContent = fmt(remainSec);
+    const p = totalSec > 0 ? remainSec / totalSec : 0;
+    arc.setAttribute('d', describePath(p));
+    if (running) raf = requestAnimationFrame(update);
+}
+
+function start() {
+    if (remainSec <= 0) remainSec = totalSec;
+    if (remainSec <= 0) return;
+    running = true;
+    endAt = Date.now() + remainSec * 1000;
+    startBtn.textContent = '⏸ いちじていし';
+    startBtn.classList.remove('btn-start');
+    startBtn.classList.add('btn-pause');
+    label.textContent = 'タイマー うごいてます';
+    label.className = 'time-label running';
+    wrap.classList.remove('done');
+    update();
+}
+function pause() {
+    running = false;
+    cancelAnimationFrame(raf);
+    startBtn.textContent = '▶ さいかい';
+    startBtn.classList.remove('btn-pause');
+    startBtn.classList.add('btn-start');
+    label.textContent = 'いちじていし中';
+    label.className = 'time-label';
+}
+function reset() {
+    running = false;
+    cancelAnimationFrame(raf);
+    remainSec = totalSec;
+    startBtn.textContent = '▶ スタート';
+    startBtn.classList.remove('btn-pause');
+    startBtn.classList.add('btn-start');
+    label.textContent = 'タップして スタート';
+    label.className = 'time-label';
+    wrap.classList.remove('done');
+    display.textContent = fmt(remainSec);
+    arc.setAttribute('d', describePath(1));
+}
+
+function setTotal(sec) {
+    totalSec = sec;
+    remainSec = sec;
+    drawTicks();
+    reset();
+    document.getElementById('m').value = Math.floor(sec / 60) || '';
+    document.getElementById('s').value = sec % 60 || '';
+}
+
+document.querySelectorAll('.preset').forEach(b => {
+    b.addEventListener('click', () => {
+        document.querySelectorAll('.preset').forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected');
+        setTotal(parseInt(b.dataset.sec, 10));
+    });
+});
+
+['m', 's'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        const m = parseInt(document.getElementById('m').value, 10) || 0;
+        const s = parseInt(document.getElementById('s').value, 10) || 0;
+        const sec = m * 60 + s;
+        if (sec > 0) {
+            document.querySelectorAll('.preset').forEach(x => x.classList.remove('selected'));
+            totalSec = sec;
+            remainSec = sec;
+            drawTicks();
+            display.textContent = fmt(remainSec);
+            arc.setAttribute('d', describePath(1));
+        }
+    });
+});
+
+startBtn.addEventListener('click', () => {
+    if (running) pause(); else start();
+});
+document.getElementById('reset').addEventListener('click', reset);
+
+// alarm sound (Web Audio synth)
+let actx = null;
+function playAlarm() {
+    if (!document.getElementById('sound').checked) return;
+    try {
+        if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = actx;
+        if (ctx.state === 'suspended') ctx.resume();
+        const t0 = ctx.currentTime;
+        // 3 beeps
+        for (let i = 0; i < 3; i++) {
+            const o = ctx.createOscillator();
+            o.type = 'sine';
+            o.frequency.value = 880;
+            const g = ctx.createGain();
+            const start = t0 + i * 0.4;
+            g.gain.setValueAtTime(0, start);
+            g.gain.linearRampToValueAtTime(0.4, start + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+            o.connect(g).connect(ctx.destination);
+            o.start(start); o.stop(start + 0.32);
+        }
+    } catch {}
+}
+
+setTotal(180);
+</script>
+</body>
+</html>
